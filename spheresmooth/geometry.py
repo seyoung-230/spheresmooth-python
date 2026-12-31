@@ -200,11 +200,13 @@ def geodesic_lower(t, p, q, a, b):
     Compute a single geodesic point on S^2 between points p and q
     at a specific time t ∈ [a, b].
 
-    This follows the R implementation exactly:
+    For non-antipodal endpoints this follows the R construction:
         n = cross(p, q, normalize=TRUE)
         w = cross(n, p, normalize=TRUE)
         theta(t) = dist(p,q) * (t - a) / (b - a)
         gamma = p * cos(theta) + w * sin(theta)
+
+    At antipodes, choose one deterministic shortest great-circle arc.
 
     Parameters
     ----------
@@ -231,7 +233,16 @@ def geodesic_lower(t, p, q, a, b):
     # n = normalize(cross(p, q))
     n = cross(p, q, normalize_vec=True)
     if np.linalg.norm(n) < 1e-12:
-        return p.copy()
+        if dot(p, q) >= 0:
+            return p.copy()
+        # Antipodes admit many shortest arcs. Choose a reproducible plane
+        # using the coordinate axis least aligned with p.
+        if t == b:
+            return q.copy()
+        axis = np.zeros_like(p)
+        axis[np.argmin(np.abs(p))] = 1.0
+        n = cross(p, axis, normalize_vec=True)
+        theta = np.pi * (t - a) / (b - a)
 
     # w = normalize(cross(n, p))
     w = cross(n, p, normalize_vec=True)
